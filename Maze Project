@@ -1,0 +1,141 @@
+"""Maze Generator and Solver
+Data structures: Graph, Linked List, Stack, Queue
+"""
+import random
+
+W, H = 12, 8          # maze width and height
+N = W * H
+
+
+class Node:           # LINKED LIST node
+    def __init__(self, value, next=None):
+        self.value = value
+        self.next = next
+
+
+class Stack:          # LIFO
+    def __init__(self):
+        self.head = None
+
+    def is_empty(self):
+        return self.head is None
+
+    def peek(self):
+        return self.head.value
+
+    def push(self, value):
+        self.head = Node(value, self.head)
+
+    def pop(self):
+        value = self.head.value
+        self.head = self.head.next
+        return value
+
+
+class Queue:          # FIFO
+    def __init__(self):
+        self.front = self.rear = None
+
+    def is_empty(self):
+        return self.front is None
+
+    def enqueue(self, value):
+        node = Node(value)
+        if self.rear is None:
+            self.front = self.rear = node
+        else:
+            self.rear.next = node
+            self.rear = node
+
+    def dequeue(self):
+        value = self.front.value
+        self.front = self.front.next
+        if self.front is None:
+            self.rear = None
+        return value
+
+
+class Graph:          # adjacency list: an edge means no wall
+    def __init__(self, size):
+        self.adj = [None] * size
+
+    def add_edge(self, a, b):
+        self.adj[a] = Node(b, self.adj[a])
+        self.adj[b] = Node(a, self.adj[b])
+
+    def neighbours(self, cell):
+        node = self.adj[cell]
+        while node:
+            yield node.value
+            node = node.next
+
+
+def generate():
+    """Depth-first search with a stack carves the maze."""
+    graph = Graph(N)
+    stack = Stack()
+    stack.push(0)
+    seen = {0}
+    while not stack.is_empty():
+        c = stack.peek()
+        x, y = c % W, c // W
+        choices = []
+        if x > 0: choices.append(c - 1)
+        if x < W - 1: choices.append(c + 1)
+        if y > 0: choices.append(c - W)
+        if y < H - 1: choices.append(c + W)
+        choices = [n for n in choices if n not in seen]
+        if not choices:
+            stack.pop()               # dead end: backtrack
+            continue
+        pick = random.choice(choices)
+        graph.add_edge(c, pick)
+        seen.add(pick)
+        stack.push(pick)
+    return graph
+
+
+def solve(graph):
+    """Breadth-first search with a queue finds the shortest path."""
+    parent = {0: 0}
+    queue = Queue()
+    queue.enqueue(0)
+    while not queue.is_empty():
+        c = queue.dequeue()
+        for n in graph.neighbours(c):
+            if n not in parent:
+                parent[n] = c
+                queue.enqueue(n)
+    path = {0}
+    c = N - 1
+    while c != 0:
+        path.add(c)
+        c = parent[c]
+    return path
+
+
+def draw(graph, path=()):
+    print("\n" + "+---" * W + "+")
+    for y in range(H):
+        mid, low = "|", "+"
+        for x in range(W):
+            c = y * W + x
+            links = set(graph.neighbours(c))
+            mark = "S" if c == 0 else "E" if c == N - 1 else "." if c in path else " "
+            mid += f" {mark} " + (" " if x < W - 1 and c + 1 in links else "|")
+            low += ("   " if c + W in links else "---") + "+"
+        print(mid)
+        print(low)
+
+
+def main():
+    maze = generate()
+    draw(maze)
+    input("\nPress Enter to see the shortest path...")
+    path = solve(maze)
+    draw(maze, path)
+    print(f"Shortest path: {len(path) - 1} steps")
+
+
+if __name__ == "__main__":
+    main()
